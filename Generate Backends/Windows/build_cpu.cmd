@@ -1,6 +1,9 @@
 @echo off
 setlocal
 
+REM Call your visual studio cmd here (or other version)
+call "C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvarsall.bat" x64 -vcvars_ver=14.29
+
 REM =========================
 REM User configuration (optionally pass llama dir as first argument
 REM =========================
@@ -26,21 +29,26 @@ pushd "%SRC_DIR%" >nul 2>&1 || (
 REM -------------------------
 REM Set Flags and Clean up
 REM -------------------------
+set "CLEAN_BUILD=1"
 set "BUILD_DIR=build_cpu"
 set "CL=/bigobj %CL% /Ot /fp:fast"
 
 
-if exist "%BUILD_DIR%" (
-    echo [INFO] Removing old build directory "%BUILD_DIR%"...
-    
-	rmdir /s /q "%BUILD_DIR%"
-    
-	if errorlevel 1 (
-		echo [ERROR] Failed to Remove Dir
-		popd
-		pause
-		exit /b 1
-	)
+if "%CLEAN_BUILD%"=="1" (
+    if exist "%BUILD_DIR%" (
+        echo [INFO] Removing old build directory "%BUILD_DIR%"...
+
+        rmdir /s /q "%BUILD_DIR%"
+
+        if errorlevel 1 (
+            echo [ERROR] Failed to remove build directory.
+            popd
+            pause
+            exit /b 1
+        )
+    )
+) else (
+    echo [INFO] Keeping existing build directory.
 )
 
 
