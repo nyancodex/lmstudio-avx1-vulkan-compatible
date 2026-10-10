@@ -44,6 +44,19 @@ If it still fails after that, the model probably needs newer `llama.cpp` than wh
 - **Backend doesn't appear in the list** → wrong folder. The path is hidden by default on Windows (`.lmstudio` starts with a dot).
 - **LM Studio crashes immediately on load** → the rebuild may be incompatible with your specific LM Studio version. Try restoring your backup and pinning LM Studio to 0.4.14.
 
+## Experimental: MinGW cross-compiled build @ `aa94f20` (not shipped yet)
+
+A refreshed build against `llama.cpp` `main` commit [`aa94f2086147cd4bfbcff818ce998dffce5fcb39`](https://github.com/ggml-org/llama.cpp/commit/aa94f2086147cd4bfbcff818ce998dffce5fcb39) (Oct 10, 2026) was **cross-compiled on Linux with MinGW-w64 (GCC 14, posix threads)** instead of MSVC — see [`Generate Backends/Linux/build_vulkan_avx1_mingw.sh`](../../Generate%20Backends/Linux/build_vulkan_avx1_mingw.sh). Package name: `llama.cpp-win-x86_64-vulkan-avx1-main-aa94f20`, shown as *"Vulkan AVX1 (custom main aa94f20, MinGW experimental)"*.
+
+Treat it as **untested / experimental**:
+
+- Only the three `ggml` DLLs change. `llama.dll`, `mtmd.dll`, `llm_engine.dll` and `llama-server.exe` are still LM Studio 2.16.0's (llama.cpp b9265, `5306f4b`), so **no new model architectures** come with it — those live in `llama.dll`, which can't be rebuilt (LM Studio's engine imports MSVC C++ symbols from it).
+- The new `ggml` is ~2,270 commits newer than that `llama.dll`. All imported symbols resolve, but the `ggml` ABI changed in between: `enum ggml_op` gained values in the middle (shifting `FLASH_ATTN_EXT`, `UNARY`, `GLU`, ...), and `ggml_ssm_scan` / `ggml_gated_delta_net` gained an extra argument — so Mamba/SSM-hybrid and Qwen3-Next/Qwen3.5-style models are expected to fail or abort.
+- The DLLs link `msvcrt.dll` (MinGW) rather than the UCRT the rest of the backend uses, and have no extra runtime DLL dependencies (libgcc/libstdc++/winpthread are static; OpenMP off).
+- Built with the distro `glslc` (shaderc 2025.2), which lacks `GL_EXT_bfloat16`, `GL_EXT_float_e2m1` and `GL_EXT_float_e4m3`, so those Vulkan shader variants are not included.
+
+If you try it, keep the `549b9d8` build as your fallback.
+
 ## How this was built
 
 LM Studio 2.16.0's stock Vulkan backend folder, with `ggml-base.dll`, `ggml-cpu.dll`, and `ggml-vulkan.dll` replaced by fresh builds from [`ggml-org/llama.cpp`](https://github.com/ggml-org/llama.cpp) commit `549b9d843`:
