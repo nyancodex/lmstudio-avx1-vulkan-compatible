@@ -44,18 +44,21 @@ If it still fails after that, the model probably needs newer `llama.cpp` than wh
 - **Backend doesn't appear in the list** → wrong folder. The path is hidden by default on Windows (`.lmstudio` starts with a dot).
 - **LM Studio crashes immediately on load** → the rebuild may be incompatible with your specific LM Studio version. Try restoring your backup and pinning LM Studio to 0.4.14.
 
-## Experimental: MinGW cross-compiled build @ `aa94f20` (not shipped yet)
+## Experimental: LM Studio 2.54.0 backend + AVX1 ggml (MinGW, llama.cpp b11477) — not shipped yet
 
-A refreshed build against `llama.cpp` `main` commit [`aa94f2086147cd4bfbcff818ce998dffce5fcb39`](https://github.com/ggml-org/llama.cpp/commit/aa94f2086147cd4bfbcff818ce998dffce5fcb39) (Oct 10, 2026) was **cross-compiled on Linux with MinGW-w64 (GCC 14, posix threads)** instead of MSVC — see [`Generate Backends/Linux/build_vulkan_avx1_mingw.sh`](../../Generate%20Backends/Linux/build_vulkan_avx1_mingw.sh). Package name: `llama.cpp-win-x86_64-vulkan-avx1-main-aa94f20`, shown as *"Vulkan AVX1 (custom main aa94f20, MinGW experimental)"*.
+**`llama.cpp-win-x86_64-vulkan-avx1-2.54.0`** is LM Studio's official Vulkan backend **2.54.0** (bundled with LM Studio **0.4.26-4**, built from llama.cpp release **b11477**, commit [`448147d42`](https://github.com/ggml-org/llama.cpp/commit/448147d42a71d0147c6dc844f99f9ffe7419183a), Oct 7, 2026) with only `ggml-base.dll`, `ggml-cpu.dll` and `ggml-vulkan.dll` replaced. Those three were **cross-compiled on Linux with MinGW-w64 (GCC 14)** from the *same* llama.cpp commit as LM Studio's `llama.dll`, so the ggml enums and function signatures match — see [`Generate Backends/Linux/build_vulkan_avx1_mingw.sh`](../../Generate%20Backends/Linux/build_vulkan_avx1_mingw.sh).
 
-Treat it as **untested / experimental**:
+Manifest changes vs. the official one: `"instruction_set_extensions": ["AVX2"]` → `["AVX"]`, `name` → `llama.cpp-win-x86_64-vulkan-avx1-2.54.0`; display name *"Vulkan AVX1 llama.cpp 2.54.0 (b11477, MinGW experimental)"*.
 
-- Only the three `ggml` DLLs change. `llama.dll`, `mtmd.dll`, `llm_engine.dll` and `llama-server.exe` are still LM Studio 2.16.0's (llama.cpp b9265, `5306f4b`), so **no new model architectures** come with it — those live in `llama.dll`, which can't be rebuilt (LM Studio's engine imports MSVC C++ symbols from it).
-- The new `ggml` is ~2,270 commits newer than that `llama.dll`. All imported symbols resolve, but the `ggml` ABI changed in between: `enum ggml_op` gained values in the middle (shifting `FLASH_ATTN_EXT`, `UNARY`, `GLU`, ...), and `ggml_ssm_scan` / `ggml_gated_delta_net` gained an extra argument — so Mamba/SSM-hybrid and Qwen3-Next/Qwen3.5-style models are expected to fail or abort.
-- The DLLs link `msvcrt.dll` (MinGW) rather than the UCRT the rest of the backend uses, and have no extra runtime DLL dependencies (libgcc/libstdc++/winpthread are static; OpenMP off).
-- Built with the distro `glslc` (shaderc 2025.2), which lacks `GL_EXT_bfloat16`, `GL_EXT_float_e2m1` and `GL_EXT_float_e4m3`, so those Vulkan shader variants are not included.
+Status: **untested on real hardware**. Notes:
 
-If you try it, keep the `549b9d8` build as your fallback.
+- Use a current LM Studio (0.4.26 or newer) so the `win-llama-vulkan-vendor-v2` package (Vulkan loader) and the 2.54.0 engine layout (`llama-server-impl.dll`) are supported.
+- All 328 symbols LM Studio's DLLs import from the ggml DLLs resolve (plain C names only).
+- Our ggml DLLs contain no AVX2/FMA/BMI/AVX-512 instructions. LM Studio's own DLLs contain a few dozen AVX2 instructions each, which appear to be MSVC STL runtime-dispatched string/search routines (guarded by a CPU-feature flag); the 2.16.0 DLLs had the same pattern and ran on Ivy Bridge.
+- The ggml DLLs link `msvcrt.dll` instead of the UCRT, need no extra runtime DLLs (libgcc/libstdc++/winpthread static), and are built without OpenMP.
+- Built with distro `glslc` (shaderc 2025.2), which lacks `GL_EXT_bfloat16`, `GL_EXT_float_e2m1`, `GL_EXT_float_e4m3`, so those Vulkan shader variants are missing.
+
+Keep the `549b9d8` build as a fallback.
 
 ## How this was built
 

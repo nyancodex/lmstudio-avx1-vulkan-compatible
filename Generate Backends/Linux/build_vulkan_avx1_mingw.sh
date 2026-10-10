@@ -4,6 +4,10 @@
 # EXPERIMENTAL: the result links against msvcrt.dll instead of MSVC's UCRT.
 #
 # usage: ./build_vulkan_avx1_mingw.sh [llama.cpp-dir] [work-dir]
+#
+# IMPORTANT: check out the llama.cpp commit that the target LM Studio backend was built
+# from (see its display-data.json release notes, e.g. 2.54.0 = b11477 / 448147d42),
+# otherwise the ggml ABI (enums, function signatures) will not match LM Studio's llama.dll.
 set -euo pipefail
 SRC="${1:-$HOME/llama.cpp}"
 X="${2:-$PWD/xbuild}"
